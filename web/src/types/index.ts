@@ -105,3 +105,11 @@ export interface AdminIntakeItem {
   secretPrompt: string | null;
   reporter: { fullName: string; email: string };
 }
+
+// Named AppNotification to avoid clashing with the browser's built-in Notification type
+export interface AppNotification {
+  id: string;
+  message: string;
+  readAt: string | null;
+  createdAt: string;
+}

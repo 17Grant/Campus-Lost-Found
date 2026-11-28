@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/hooks/useAuth';
+import NotificationBell from '@/components/NotificationBell';
 
 export default function Navbar() {
   const router = useRouter();
@@ -34,6 +35,7 @@ export default function Navbar() {
                 Desk
               </Link>
             )}
+            <NotificationBell />
             <button onClick={handleLogout} className="text-gray-500 hover:text-gray-800">
               Log out
             </button>

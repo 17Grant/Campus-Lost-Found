@@ -9,6 +9,7 @@ import authRoutes from './routes/auth';
 import itemRoutes from './routes/items';
 import claimRoutes from './routes/claims';
 import adminRoutes from './routes/admin';
+import notificationRoutes from './routes/notifications';
 import { startExpiryJob } from './jobs/expiry';
 
 const app = express();
@@ -45,6 +46,7 @@ app.use('/auth', authRoutes);
 app.use('/items', itemRoutes);
 app.use('/claims', claimRoutes);
 app.use('/admin', adminRoutes);
+app.use('/notifications', notificationRoutes);
 
 app.use((_req, res) => res.status(404).json({ error: 'Not found' }));
 

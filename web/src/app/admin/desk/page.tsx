@@ -8,10 +8,18 @@ import { formatDateTime } from '@/lib/format';
 import type { AdminClaim, AdminIntakeItem } from '@/types';
 
 type Tab = 'claims' | 'intake';
+type Verification = { prompt: string; answer: string };
+
+const fieldClass =
+  'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-200';
 
 function MatchBadge({ match }: { match: boolean | null }) {
   if (match === true) {
-    return <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800">Answer matches</span>;
+    return (
+      <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800">
+        Answer matches
+      </span>
+    );
   }
   if (match === false) {
     return (
@@ -24,6 +32,104 @@ function MatchBadge({ match }: { match: boolean | null }) {
     <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700">
       No verification question set
     </span>
+  );
+}
+
+function IntakeCard({
+  item,
+  busy,
+  onReceive,
+}: {
+  item: AdminIntakeItem;
+  busy: boolean;
+  onReceive: (item: AdminIntakeItem, verification: Verification | null) => void;
+}) {
+  const [prompt, setPrompt] = useState('');
+  const [answer, setAnswer] = useState('');
+  const [formError, setFormError] = useState<string | null>(null);
+  const needsQuestion = !item.secretPrompt;
+
+  function submit() {
+    setFormError(null);
+    const p = prompt.trim();
+    const a = answer.trim();
+
+    if (needsQuestion && Boolean(p) !== Boolean(a)) {
+      setFormError('Fill in both the question and the answer, or leave both empty.');
+      return;
+    }
+    if (needsQuestion && p && p.length < 5) {
+      setFormError('The question needs at least 5 characters.');
+      return;
+    }
+    onReceive(item, needsQuestion && p && a ? { prompt: p, answer: a } : null);
+  }
+
+  return (
+    <article className="rounded-xl border border-gray-200 bg-white p-4">
+      <div className="flex gap-3">
+        {item.imageUrl && (
+          <img src={item.imageUrl} alt="" className="h-16 w-16 shrink-0 rounded-lg object-cover" />
+        )}
+        <div className="min-w-0">
+          <p className="font-medium">{item.title}</p>
+          <p className="text-xs text-gray-500">
+            {item.category} · found at {item.campusZone}
+          </p>
+          <p className="text-xs text-gray-500">
+            Hand-in point: {item.custodyLocation ?? 'not specified'}
+          </p>
+        </div>
+      </div>
+      <p className="mt-3 text-sm text-gray-700">{item.description}</p>
+      <p className="mt-2 text-xs text-gray-500">
+        Reported by {item.reporter.fullName} ({item.reporter.email}) ·{' '}
+        {formatDateTime(item.createdAt)}
+      </p>
+
+      {needsQuestion ? (
+        <div className="mt-4 space-y-2 rounded-lg bg-gray-50 p-3">
+          <p className="text-sm text-gray-700">
+            <strong>No verification question yet.</strong> Look at the item and add one only its
+            owner could answer. It is optional, but it lets the system pre-check claims. Keep the
+            answer out of the description and photo.
+          </p>
+          <input
+            value={prompt}
+            onChange={(e) => setPrompt(e.target.value)}
+            maxLength={200}
+            placeholder="Question, e.g. What is written inside the cover?"
+            aria-label="Verification question"
+            className={fieldClass}
+          />
+          <input
+            value={answer}
+            onChange={(e) => setAnswer(e.target.value)}
+            maxLength={100}
+            placeholder="Answer"
+            aria-label="Verification answer"
+            className={fieldClass}
+          />
+          {formError && (
+            <p role="alert" className="text-sm text-red-600">
+              {formError}
+            </p>
+          )}
+        </div>
+      ) : (
+        <p className="mt-3 text-xs text-gray-500">
+          Verification question: <em>{item.secretPrompt}</em>
+        </p>
+      )}
+
+      <button
+        onClick={submit}
+        disabled={busy}
+        className="mt-4 w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+      >
+        {busy ? 'Saving…' : 'Mark as received'}
+      </button>
+    </article>
   );
 }
 
@@ -108,14 +214,21 @@ export default function AdminDeskPage() {
     }
   }
 
-  async function receive(item: AdminIntakeItem) {
+  async function receive(item: AdminIntakeItem, verification: Verification | null) {
     if (!window.confirm(`Confirm "${item.title}" is physically at the desk?`)) return;
 
     setBusyId(item.id);
     setError(null);
     setNotice(null);
+
+    const body: Record<string, string> = {};
+    if (verification) {
+      body.secretPrompt = verification.prompt;
+      body.secretAnswer = verification.answer;
+    }
+
     try {
-      await api(`/admin/items/${item.id}/intake`, { method: 'POST', body: {} });
+      await api(`/admin/items/${item.id}/intake`, { method: 'POST', body });
       setNotice('Item received. It is now open for claims.');
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Something went wrong');
@@ -136,11 +249,25 @@ export default function AdminDeskPage() {
     <main className="mx-auto max-w-2xl px-4 py-6">
       <h1 className="mb-4 text-2xl font-bold">Security desk</h1>
 
-      <div className="mb-4 grid grid-cols-2 gap-1 rounded-xl bg-gray-200 p-1" role="group" aria-label="Desk sections">
-        <button type="button" aria-pressed={tab === 'claims'} onClick={() => setTab('claims')} className={tabClass('claims')}>
+      <div
+        className="mb-4 grid grid-cols-2 gap-1 rounded-xl bg-gray-200 p-1"
+        role="group"
+        aria-label="Desk sections"
+      >
+        <button
+          type="button"
+          aria-pressed={tab === 'claims'}
+          onClick={() => setTab('claims')}
+          className={tabClass('claims')}
+        >
           Pending claims{claims ? ` (${claims.length})` : ''}
         </button>
-        <button type="button" aria-pressed={tab === 'intake'} onClick={() => setTab('intake')} className={tabClass('intake')}>
+        <button
+          type="button"
+          aria-pressed={tab === 'intake'}
+          onClick={() => setTab('intake')}
+          className={tabClass('intake')}
+        >
           Awaiting intake{intake ? ` (${intake.length})` : ''}
         </button>
       </div>
@@ -150,7 +277,9 @@ export default function AdminDeskPage() {
           {error}
         </p>
       )}
-      {notice && <p className="mb-4 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">{notice}</p>}
+      {notice && (
+        <p className="mb-4 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">{notice}</p>
+      )}
 
       {tab === 'claims' && (
         <section>
@@ -163,11 +292,18 @@ export default function AdminDeskPage() {
               aria-label="Pickup code"
               className="min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2.5 font-mono text-base uppercase tracking-widest outline-none focus:border-blue-600"
             />
-            <button type="submit" className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700">
+            <button
+              type="submit"
+              className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700"
+            >
               Find
             </button>
             {activeCode && (
-              <button type="button" onClick={clearSearch} className="rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm hover:bg-gray-50">
+              <button
+                type="button"
+                onClick={clearSearch}
+                className="rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm hover:bg-gray-50"
+              >
                 Clear
               </button>
             )}
@@ -188,7 +324,11 @@ export default function AdminDeskPage() {
                   <div className="mb-3 flex items-start justify-between gap-3">
                     <div className="flex min-w-0 gap-3">
                       {c.item.imageUrl && (
-                        <img src={c.item.imageUrl} alt="" className="h-16 w-16 shrink-0 rounded-lg object-cover" />
+                        <img
+                          src={c.item.imageUrl}
+                          alt=""
+                          className="h-16 w-16 shrink-0 rounded-lg object-cover"
+                        />
                       )}
                       <div className="min-w-0">
                         <p className="truncate font-medium">{c.item.title}</p>
@@ -197,7 +337,9 @@ export default function AdminDeskPage() {
                         </p>
                       </div>
                     </div>
-                    <span className="shrink-0 font-mono text-lg font-bold tracking-widest">{c.pickupCode}</span>
+                    <span className="shrink-0 font-mono text-lg font-bold tracking-widest">
+                      {c.pickupCode}
+                    </span>
                   </div>
 
                   <div className="grid gap-3 text-sm sm:grid-cols-2">
@@ -253,8 +395,8 @@ export default function AdminDeskPage() {
       {tab === 'intake' && (
         <section>
           <p className="mb-4 text-sm text-gray-600">
-            Found items reported online. Mark an item as received once it is physically at the desk,
-            which opens it for claims.
+            Found items reported online. Mark an item as received once it is physically at the
+            desk, which opens it for claims.
           </p>
 
           {!intake && !error && <p className="text-gray-600">Loading…</p>}
@@ -264,37 +406,12 @@ export default function AdminDeskPage() {
 
           <div className="space-y-4">
             {intake?.map((item) => (
-              <article key={item.id} className="rounded-xl border border-gray-200 bg-white p-4">
-                <div className="flex gap-3">
-                  {item.imageUrl && (
-                    <img src={item.imageUrl} alt="" className="h-16 w-16 shrink-0 rounded-lg object-cover" />
-                  )}
-                  <div className="min-w-0">
-                    <p className="font-medium">{item.title}</p>
-                    <p className="text-xs text-gray-500">
-                      {item.category} · found at {item.campusZone}
-                    </p>
-                    <p className="text-xs text-gray-500">
-                      Hand-in point: {item.custodyLocation ?? 'not specified'}
-                    </p>
-                  </div>
-                </div>
-                <p className="mt-3 text-sm text-gray-700">{item.description}</p>
-                <p className="mt-2 text-xs text-gray-500">
-                  Reported by {item.reporter.fullName} ({item.reporter.email}) ·{' '}
-                  {formatDateTime(item.createdAt)}
-                </p>
-                <p className="text-xs text-gray-500">
-                  Verification question: {item.secretPrompt ? 'set' : 'not set'}
-                </p>
-                <button
-                  onClick={() => receive(item)}
-                  disabled={busyId === item.id}
-                  className="mt-4 w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
-                >
-                  {busyId === item.id ? 'Saving…' : 'Mark as received'}
-                </button>
-              </article>
+              <IntakeCard
+                key={item.id}
+                item={item}
+                busy={busyId === item.id}
+                onReceive={receive}
+              />
             ))}
           </div>
         </section>

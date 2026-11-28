@@ -11,7 +11,7 @@ import {
   type IntakeInput,
 } from '../schemas/admin.schema';
 import { hashSecretAnswer } from '../services/secretService';
-import { notify } from '../services/notifyService';
+import { notify, sendPendingEmails, type PendingEmail } from '../services/notifyService';
 import { logAudit } from '../services/auditService';
 
 const router = Router();
@@ -42,7 +42,8 @@ router.get('/intake', async (_req, res) => {
   res.json({ items });
 });
 
-// Admin confirms the item is physically at the desk; this opens it for claims
+// Admin confirms the item is physically at the desk; this opens it for claims.
+// An optional verification question and answer can be added at the same time.
 router.post(
   '/items/:id/intake',
   validate(idParamSchema, 'params'),
@@ -51,6 +52,7 @@ router.post(
     const { id } = res.locals.params as { id: string };
     const body = req.body as IntakeInput;
     const adminId = req.user!.id;
+    const emails: PendingEmail[] = [];
 
     const item = await prisma.$transaction(async (tx) => {
       const data: Prisma.ItemUpdateManyMutationInput = { status: 'AT_SECURITY_DESK' };
@@ -74,11 +76,14 @@ router.post(
         { actorId: adminId, action: 'ITEM_RECEIVED', entityType: 'Item', entityId: id },
         tx,
       );
-      await notify(
-        received.reporterId,
-        `Your found item "${received.title}" was received at the security desk. Thank you!`,
-        tx,
-      );
+
+      const message = `Your found item "${received.title}" was received at the security desk. Thank you!`;
+      await notify(received.reporterId, message, tx);
+      emails.push({
+        userId: received.reporterId,
+        subject: 'Your found item was received',
+        message,
+      });
       return received;
     }, TX_OPTIONS);
 
@@ -87,6 +92,8 @@ router.post(
         .status(409)
         .json({ error: 'Item not found, not a found item, or already received' });
     }
+
+    void sendPendingEmails(emails);
     res.json({ item: { id: item.id, status: item.status } });
   },
 );
@@ -130,6 +137,7 @@ router.post(
     const { decision } = req.body as { decision: 'APPROVED' | 'REJECTED' };
     const adminId = req.user!.id;
     const now = new Date();
+    const emails: PendingEmail[] = [];
 
     const outcome = await prisma.$transaction(async (tx) => {
       const claim = await tx.claim.findUnique({
@@ -142,6 +150,9 @@ router.post(
         },
       });
       if (!claim) return { error: 'not_found' as const };
+
+      // Separation of duties: nobody reviews their own claim
+      if (claim.claimantId === adminId) return { error: 'own_claim' as const };
 
       // Only one admin can move a claim out of PENDING
       const reviewed = await tx.claim.updateMany({
@@ -165,8 +176,15 @@ router.post(
         }
         await tx.item.update({ where: { id: claim.itemId }, data: { status: 'RESOLVED' } });
 
-        await notify(claim.claimantId, `Your claim for "${title}" was approved.`, tx);
-        await notify(claim.item.reporterId, `The item you found, "${title}", was returned to its owner.`, tx);
+        const approved = `Your claim for "${title}" was approved.`;
+        await notify(claim.claimantId, approved, tx);
+        emails.push({ userId: claim.claimantId, subject: 'Your claim was approved', message: approved });
+
+        await notify(
+          claim.item.reporterId,
+          `The item you found, "${title}", was returned to its owner.`,
+          tx,
+        );
         for (const other of others) {
           await notify(other.claimantId, `"${title}" has been returned to another claimant.`, tx);
         }
@@ -180,11 +198,14 @@ router.post(
             data: { status: 'AT_SECURITY_DESK' },
           });
         }
-        await notify(
-          claim.claimantId,
-          `Your claim for "${title}" was not approved. Visit the security desk if you believe this is a mistake.`,
-          tx,
-        );
+
+        const rejected = `Your claim for "${title}" was not approved. Visit the security desk if you believe this is a mistake.`;
+        await notify(claim.claimantId, rejected, tx);
+        emails.push({
+          userId: claim.claimantId,
+          subject: 'Your claim was not approved',
+          message: rejected,
+        });
       }
 
       await logAudit(
@@ -201,10 +222,16 @@ router.post(
     }, TX_OPTIONS);
 
     if ('error' in outcome) {
-      return outcome.error === 'not_found'
-        ? res.status(404).json({ error: 'Claim not found' })
-        : res.status(409).json({ error: 'This claim was already reviewed' });
+      if (outcome.error === 'not_found') {
+        return res.status(404).json({ error: 'Claim not found' });
+      }
+      if (outcome.error === 'own_claim') {
+        return res.status(403).json({ error: 'You cannot review your own claim' });
+      }
+      return res.status(409).json({ error: 'This claim was already reviewed' });
     }
+
+    void sendPendingEmails(emails);
     res.json({ claim: { id, status: decision } });
   },
 );
