@@ -110,6 +110,7 @@ export interface AdminIntakeItem {
 export interface AppNotification {
   id: string;
   message: string;
+  href: string | null;
   readAt: string | null;
   createdAt: string;
 }

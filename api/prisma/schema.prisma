@@ -48,13 +48,13 @@ model User {
 }
 
 model OtpCode {
-  id         String   @id @default(uuid())
+  id         String    @id @default(uuid())
   email      String
   codeHash   String
-  attempts   Int      @default(0)
+  attempts   Int       @default(0)
   consumedAt DateTime?
   expiresAt  DateTime
-  createdAt  DateTime @default(now())
+  createdAt  DateTime  @default(now())
 
   @@index([email, createdAt])
 }
@@ -107,6 +107,7 @@ model Notification {
   userId    String
   user      User      @relation(fields: [userId], references: [id])
   message   String
+  href      String?
   readAt    DateTime?
   createdAt DateTime  @default(now())
 

@@ -13,6 +13,7 @@ import {
 import { hashSecretAnswer } from '../services/secretService';
 import { notify, sendPendingEmails, type PendingEmail } from '../services/notifyService';
 import { logAudit } from '../services/auditService';
+import { alertLostReporters } from '../services/watchService';
 
 const router = Router();
 router.use(requireAuth, requireAdmin);
@@ -78,7 +79,7 @@ router.post(
       );
 
       const message = `Your found item "${received.title}" was received at the security desk. Thank you!`;
-      await notify(received.reporterId, message, tx);
+      await notify(received.reporterId, message, tx, `/items/${id}`);
       emails.push({
         userId: received.reporterId,
         subject: 'Your found item was received',
@@ -94,6 +95,7 @@ router.post(
     }
 
     void sendPendingEmails(emails);
+    void alertLostReporters(item.id);
     res.json({ item: { id: item.id, status: item.status } });
   },
 );
@@ -162,6 +164,7 @@ router.post(
       if (reviewed.count === 0) return { error: 'already_reviewed' as const };
 
       const title = claim.item.title;
+      const itemLink = `/items/${claim.itemId}`;
 
       if (decision === 'APPROVED') {
         const others = await tx.claim.findMany({
@@ -177,16 +180,26 @@ router.post(
         await tx.item.update({ where: { id: claim.itemId }, data: { status: 'RESOLVED' } });
 
         const approved = `Your claim for "${title}" was approved.`;
-        await notify(claim.claimantId, approved, tx);
-        emails.push({ userId: claim.claimantId, subject: 'Your claim was approved', message: approved });
+        await notify(claim.claimantId, approved, tx, itemLink);
+        emails.push({
+          userId: claim.claimantId,
+          subject: 'Your claim was approved',
+          message: approved,
+        });
 
         await notify(
           claim.item.reporterId,
           `The item you found, "${title}", was returned to its owner.`,
           tx,
+          itemLink,
         );
         for (const other of others) {
-          await notify(other.claimantId, `"${title}" has been returned to another claimant.`, tx);
+          await notify(
+            other.claimantId,
+            `"${title}" has been returned to another claimant.`,
+            tx,
+            itemLink,
+          );
         }
       } else {
         const remaining = await tx.claim.count({
@@ -200,7 +213,7 @@ router.post(
         }
 
         const rejected = `Your claim for "${title}" was not approved. Visit the security desk if you believe this is a mistake.`;
-        await notify(claim.claimantId, rejected, tx);
+        await notify(claim.claimantId, rejected, tx, itemLink);
         emails.push({
           userId: claim.claimantId,
           subject: 'Your claim was not approved',

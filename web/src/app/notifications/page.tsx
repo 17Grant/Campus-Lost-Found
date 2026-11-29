@@ -65,24 +65,38 @@ export default function NotificationsPage() {
       )}
 
       <ul className="space-y-2">
-        {items?.map((n) => (
-          <li
-            key={n.id}
-            className={`rounded-xl border p-4 ${
-              n.readAt ? 'border-gray-200 bg-white' : 'border-blue-300 bg-blue-50'
-            }`}
-          >
+        {items?.map((n) => {
+          const tone = n.readAt ? 'border-gray-200 bg-white' : 'border-blue-300 bg-blue-50';
+          const body = (
             <div className="flex items-start gap-3">
               {!n.readAt && (
-                <span aria-label="Unread" className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-blue-600" />
+                <span
+                  aria-label="Unread"
+                  className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-blue-600"
+                />
               )}
               <div>
                 <p className="text-sm text-gray-900">{n.message}</p>
                 <p className="mt-1 text-xs text-gray-500">{formatDateTime(n.createdAt)}</p>
               </div>
             </div>
-          </li>
-        ))}
+          );
+
+          return (
+            <li key={n.id}>
+              {n.href ? (
+                <Link
+                  href={n.href}
+                  className={`block rounded-xl border p-4 hover:border-blue-500 ${tone}`}
+                >
+                  {body}
+                </Link>
+              ) : (
+                <div className={`rounded-xl border p-4 ${tone}`}>{body}</div>
+              )}
+            </li>
+          );
+        })}
       </ul>
     </main>
   );

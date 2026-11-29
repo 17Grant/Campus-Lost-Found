@@ -1,7 +1,8 @@
 import { prisma } from '../lib/prisma';
 
-// Starting point only. Tune against real data (see notes below the code).
-export const MATCH_THRESHOLD = 0.55;
+// Starting points only. Tune against real data.
+export const MATCH_THRESHOLD = 0.7; // matches shown to a reporter right after submitting
+export const ALERT_THRESHOLD = 0.75; // stricter, because alerts interrupt people
 
 const MODEL = 'Xenova/all-MiniLM-L6-v2';
 
@@ -80,6 +81,33 @@ export async function findMatches(
       AND status IN ('OPEN', 'AT_SECURITY_DESK')
       AND embedding IS NOT NULL
       AND 1 - (embedding <=> ${vec}::vector) > ${MATCH_THRESHOLD}
+    ORDER BY similarity DESC
+    LIMIT ${limit}
+  `;
+}
+
+export interface WatchMatch {
+  id: string;
+  title: string;
+  reporterId: string;
+  similarity: number;
+}
+
+// Open lost reports that resemble a found item, using the found item's stored embedding
+export async function findLostMatchesForFoundItem(
+  foundItemId: string,
+  threshold: number,
+  limit: number,
+): Promise<WatchMatch[]> {
+  return prisma.$queryRaw<WatchMatch[]>`
+    SELECT l.id, l.title, l."reporterId",
+           1 - (l.embedding <=> f.embedding) AS similarity
+    FROM "Item" f
+    JOIN "Item" l
+      ON l.type = 'LOST' AND l.status = 'OPEN' AND l.embedding IS NOT NULL
+    WHERE f.id = ${foundItemId}
+      AND f.embedding IS NOT NULL
+      AND 1 - (l.embedding <=> f.embedding) > ${threshold}
     ORDER BY similarity DESC
     LIMIT ${limit}
   `;

@@ -10,9 +10,15 @@ export interface PendingEmail {
   message: string;
 }
 
-// Stores an in-app notification. Safe to call inside a transaction.
-export async function notify(userId: string, message: string, db: Db = prisma): Promise<void> {
-  await db.notification.create({ data: { userId, message } });
+// Stores an in-app notification, optionally linking to a page in the app (e.g. /items/<id>).
+// Safe to call inside a transaction.
+export async function notify(
+  userId: string,
+  message: string,
+  db: Db = prisma,
+  href?: string,
+): Promise<void> {
+  await db.notification.create({ data: { userId, message, href } });
 }
 
 // Emails are sent only after the database transaction has committed, never inside it.

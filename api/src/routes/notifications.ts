@@ -24,7 +24,7 @@ router.get('/', validate(listNotificationsSchema, 'query'), async (req, res) => 
       where: { userId },
       orderBy: { createdAt: 'desc' },
       take: limit,
-      select: { id: true, message: true, readAt: true, createdAt: true },
+      select: { id: true, message: true, href: true, readAt: true, createdAt: true },
     }),
     prisma.notification.count({ where: { userId, readAt: null } }),
   ]);
