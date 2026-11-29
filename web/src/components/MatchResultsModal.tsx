@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import AnimatedCheck from '@/components/AnimatedCheck';
 import ItemCard from '@/components/ItemCard';
 import { buttonClass, noticeClass } from '@/lib/ui';
 import type { Item, ItemMatch } from '@/types';
@@ -30,13 +31,18 @@ export default function MatchResultsModal({ item, matches, onDone }: Props) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="match-title"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center sm:p-4"
+      className="fade fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center sm:p-4"
     >
-      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-surface p-5 text-ink sm:rounded-2xl">
-        <h2 id="match-title" className="text-lg font-bold">
-          Report submitted
-        </h2>
-        <p className="mt-1 text-sm text-ink-muted">{message}</p>
+      <div className="pop-in max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-surface p-5 text-ink sm:rounded-2xl">
+        <div className="flex items-center gap-3">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-success-soft text-success-ink">
+            <AnimatedCheck className="h-5 w-5" />
+          </span>
+          <h2 id="match-title" className="text-lg font-bold">
+            Report submitted
+          </h2>
+        </div>
+        <p className="mt-2 text-sm text-ink-muted">{message}</p>
 
         {!isLost && item.custodyLocation && (
           <p className={`mt-3 ${noticeClass('warning')}`}>
@@ -47,8 +53,8 @@ export default function MatchResultsModal({ item, matches, onDone }: Props) {
 
         {matches.length > 0 && (
           <div className="mt-4 space-y-2">
-            {matches.map((m) => (
-              <ItemCard key={m.id} item={m} similarity={m.similarity} />
+            {matches.map((m, i) => (
+              <ItemCard key={m.id} item={m} similarity={m.similarity} index={i} />
             ))}
           </div>
         )}

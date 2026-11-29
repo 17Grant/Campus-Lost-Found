@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
+import { BlockSkeleton } from '@/components/Skeletons';
 import { formatDateTime } from '@/lib/format';
 import { NOTIFICATIONS_CHANGED } from '@/components/NotificationBell';
 import { cardClass, noticeClass } from '@/lib/ui';
@@ -59,14 +60,16 @@ export default function NotificationsPage() {
       </p>
 
       {error && <p className={noticeClass('danger')}>{error}</p>}
-      {!items && !error && <p className="text-ink-muted">Loading…</p>}
+      {!items && !error && (
+        <BlockSkeleton count={4} className="h-16" label="Loading notifications" />
+      )}
 
       {items && items.length === 0 && (
         <p className="py-8 text-center text-ink-faint">You have no notifications yet.</p>
       )}
 
       <ul className="space-y-2">
-        {items?.map((n) => {
+        {items?.map((n, i) => {
           const tone = n.readAt ? cardClass : 'rounded-xl border border-accent/40 bg-brand-soft';
           const body = (
             <div className="flex items-start gap-3">
@@ -84,9 +87,12 @@ export default function NotificationsPage() {
           );
 
           return (
-            <li key={n.id}>
+            <li key={n.id} style={{ '--i': i } as CSSProperties} className="reveal">
               {n.href ? (
-                <Link href={n.href} className={`block p-4 transition-colors hover:border-accent ${tone}`}>
+                <Link
+                  href={n.href}
+                  className={`block p-4 transition-colors hover:border-accent ${tone}`}
+                >
                   {body}
                 </Link>
               ) : (

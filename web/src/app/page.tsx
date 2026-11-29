@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
 import ItemCard from '@/components/ItemCard';
 import ItemFilters, { EMPTY_FILTERS, type Filters } from '@/components/ItemFilters';
+import { ListSkeleton } from '@/components/Skeletons';
 import { buttonClass, noticeClass } from '@/lib/ui';
 import type { ItemListResponse, ItemMeta, ItemSummary } from '@/types';
 
@@ -87,6 +88,8 @@ export default function HomePage() {
     );
   }
 
+  const initialLoad = fetching && items.length === 0 && !error;
+
   return (
     <main className="mx-auto max-w-2xl px-4 py-6">
       <div className="mb-4 grid grid-cols-2 gap-2">
@@ -106,18 +109,27 @@ export default function HomePage() {
         </p>
       )}
 
-      <p className="mb-2 mt-4 text-sm text-ink-faint">
-        {fetching && items.length === 0 ? 'Loading…' : `${total} ${total === 1 ? 'item' : 'items'}`}
-      </p>
+      {initialLoad ? (
+        <div className="mt-4">
+          <ListSkeleton count={5} label="Loading items" />
+        </div>
+      ) : (
+        <>
+          <p className="mb-2 mt-4 text-sm text-ink-faint">
+            {total} {total === 1 ? 'item' : 'items'}
+          </p>
 
-      <div className="space-y-2">
-        {items.map((item) => (
-          <ItemCard key={item.id} item={item} />
-        ))}
-      </div>
+          <div className="space-y-2">
+            {items.map((item, i) => (
+              // The index wraps at the page size so items added by "Load more" stagger from the start
+              <ItemCard key={item.id} item={item} index={i % 20} />
+            ))}
+          </div>
 
-      {!fetching && items.length === 0 && !error && (
-        <p className="py-10 text-center text-ink-faint">No items match your search.</p>
+          {!fetching && items.length === 0 && !error && (
+            <p className="py-10 text-center text-ink-faint">No items match your search.</p>
+          )}
+        </>
       )}
 
       {page < totalPages && (

@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import type { CSSProperties } from 'react';
 import type { ItemSummary } from '@/types';
 import { STATUS_LABELS, formatDate } from '@/lib/format';
 import { badgeClass, cardClass } from '@/lib/ui';
@@ -6,15 +7,21 @@ import { badgeClass, cardClass } from '@/lib/ui';
 interface Props {
   item: ItemSummary;
   similarity?: number;
+  // Position in the list; when given, the card staggers in
+  index?: number;
 }
 
-export default function ItemCard({ item, similarity }: Props) {
+export default function ItemCard({ item, similarity, index }: Props) {
   const isLost = item.type === 'LOST';
+  const style = index === undefined ? undefined : ({ '--i': index } as CSSProperties);
 
   return (
     <Link
       href={`/items/${item.id}`}
-      className={`${cardClass} flex gap-3 p-3 transition-colors hover:border-accent`}
+      style={style}
+      className={`${cardClass} flex gap-3 p-3 transition-[transform,box-shadow,border-color] duration-200 hover:-translate-y-0.5 hover:border-accent hover:shadow-md motion-reduce:transition-none motion-reduce:hover:translate-y-0 ${
+        index === undefined ? '' : 'reveal'
+      }`}
     >
       {item.imageUrl ? (
         <img

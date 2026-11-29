@@ -1,10 +1,11 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
+import { BlockSkeleton } from '@/components/Skeletons';
 import { CLAIM_LABELS, STATUS_LABELS, formatDateTime } from '@/lib/format';
 import { badgeClass, cardClass, noticeClass, type BadgeKind } from '@/lib/ui';
 import type { ClaimStatus, MyClaim } from '@/types';
@@ -37,7 +38,7 @@ export default function MyClaimsPage() {
       <h1 className="mb-4 text-2xl font-bold">My claims</h1>
 
       {error && <p className={noticeClass('danger')}>{error}</p>}
-      {!claims && !error && <p className="text-ink-muted">Loading…</p>}
+      {!claims && !error && <BlockSkeleton count={3} className="h-28" label="Loading claims" />}
 
       {claims && claims.length === 0 && (
         <p className="text-ink-muted">
@@ -49,8 +50,12 @@ export default function MyClaimsPage() {
       )}
 
       <div className="space-y-3">
-        {claims?.map((c) => (
-          <div key={c.id} className={`${cardClass} p-4`}>
+        {claims?.map((c, i) => (
+          <div
+            key={c.id}
+            style={{ '--i': i } as CSSProperties}
+            className={`${cardClass} reveal p-4`}
+          >
             <div className="mb-2 flex items-center justify-between gap-2">
               <span className={badgeClass(CLAIM_BADGE[c.status])}>{CLAIM_LABELS[c.status]}</span>
               <span className="text-xs text-ink-faint">{formatDateTime(c.createdAt)}</span>
@@ -61,7 +66,7 @@ export default function MyClaimsPage() {
             <p className="text-sm text-ink-faint">Item status: {STATUS_LABELS[c.item.status]}</p>
 
             {c.status === 'PENDING' && c.pickupCode && (
-              <div className="mt-3 rounded-lg bg-surface-alt px-3 py-2 text-center">
+              <div className="pop-in mt-3 rounded-lg bg-surface-alt px-3 py-2 text-center">
                 <p className="text-xs text-ink-muted">
                   Show this code and your Student ID at{' '}
                   {c.item.custodyLocation ?? 'the security desk'}

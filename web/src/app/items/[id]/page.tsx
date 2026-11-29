@@ -6,6 +6,8 @@ import { useParams, useRouter } from 'next/navigation';
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
 import { useConfirm } from '@/components/ConfirmProvider';
+import AnimatedCheck from '@/components/AnimatedCheck';
+import { ItemDetailSkeleton } from '@/components/Skeletons';
 import { CLAIM_LABELS, STATUS_LABELS, formatDate } from '@/lib/format';
 import { badgeClass, buttonClass, cardClass, inputClass, noticeClass, type NoticeTone } from '@/lib/ui';
 import type { ClaimSummary, ItemDetail, MyClaim } from '@/types';
@@ -88,7 +90,11 @@ export default function ItemPage() {
   }
 
   if (!item) {
-    return <main className="mx-auto max-w-md px-4 py-10 text-ink-muted">Loading…</main>;
+    return (
+      <main className="mx-auto max-w-md px-4 py-8">
+        <ItemDetailSkeleton />
+      </main>
+    );
   }
 
   const isLost = item.type === 'LOST';
@@ -104,13 +110,20 @@ export default function ItemPage() {
           <p className="mt-1">
             Bring your Student ID and show this code at <strong>{holdingPlace}</strong>:
           </p>
-          <p className="my-2 text-center font-mono text-3xl font-bold tracking-[0.3em]">
+          <p className="pop-in my-2 text-center font-mono text-3xl font-bold tracking-[0.3em]">
             {claim.pickupCode}
           </p>
         </Notice>
       );
     } else if (claim.status === 'APPROVED') {
-      panel = <Notice tone="success">Your claim was approved. This item has been returned to you.</Notice>;
+      panel = (
+        <Notice tone="success">
+          <div className="flex items-center gap-3">
+            <AnimatedCheck className="h-6 w-6 shrink-0" />
+            <p>Your claim was approved. This item has been returned to you.</p>
+          </div>
+        </Notice>
+      );
     } else {
       panel = (
         <Notice tone="warning">
