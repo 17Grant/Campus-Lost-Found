@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import { api, ApiError } from '@/lib/api';
+import { buttonClass } from '@/lib/ui';
 import type { User } from '@/types';
 
 interface AuthState {
@@ -62,7 +63,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return (
       <main className="mx-auto max-w-md px-4 py-16 text-center">
         <h1 className="mb-2 text-xl font-bold">Can&apos;t reach the server</h1>
-        <p className="mb-4 text-gray-600">
+        <p className="mb-4 text-ink-muted">
           Check your connection. If it keeps happening, the service may be starting up, so wait a
           few seconds and try again.
         </p>
@@ -72,7 +73,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
             setLoading(true);
             refresh();
           }}
-          className="rounded-lg bg-blue-600 px-4 py-2 font-medium text-white hover:bg-blue-700"
+          className={buttonClass('primary')}
         >
           Try again
         </button>

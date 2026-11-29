@@ -1,5 +1,167 @@
 @import 'tailwindcss';
 
+/* Dark mode is controlled by a "dark" class on <html>, set by ThemeToggle and the inline script in layout.tsx */
+@custom-variant dark (&:where(.dark, .dark *));
+
 :root {
   color-scheme: light;
+
+  --page: #f8f8f8;
+  --surface: #ffffff;
+  --surface-alt: #f1f1f1;
+  --line: #e4e4e4;
+  --line-strong: #cdcdcd;
+  --ink: #171717;
+  --ink-muted: #565656;
+  --ink-faint: #8a8a8a;
+
+  /* "brand" is for fills with white text; "accent" is red used as text, links and focus rings */
+  --brand: #d71920;
+  --brand-hover: #b5141a;
+  --on-brand: #ffffff;
+  --accent: #c4151b;
+  --brand-soft: #fdecec;
+
+  --success: #15803d;
+  --success-hover: #116530;
+  --success-soft: #e6f5ec;
+  --success-ink: #14653a;
+
+  --warning-soft: #fdf3dc;
+  --warning-ink: #86560a;
+
+  --danger-soft: #fdeaea;
+  --danger-ink: #a30f14;
+}
+
+.dark {
+  color-scheme: dark;
+
+  --page: #121212;
+  --surface: #1c1c1c;
+  --surface-alt: #272727;
+  --line: #2f2f2f;
+  --line-strong: #444444;
+  --ink: #f2f2f2;
+  --ink-muted: #b3b3b3;
+  --ink-faint: #858585;
+
+  --brand: #e11d2e;
+  --brand-hover: #ee3341;
+  --on-brand: #ffffff;
+  --accent: #ff6b6b;
+  --brand-soft: #301516;
+
+  --success: #15803d;
+  --success-hover: #1a9a49;
+  --success-soft: #12281b;
+  --success-ink: #6fd69a;
+
+  --warning-soft: #2e2410;
+  --warning-ink: #f0c36a;
+
+  --danger-soft: #2d1515;
+  --danger-ink: #ff8d8d;
+}
+
+@theme inline {
+  --color-page: var(--page);
+  --color-surface: var(--surface);
+  --color-surface-alt: var(--surface-alt);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-faint: var(--ink-faint);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-on-brand: var(--on-brand);
+  --color-accent: var(--accent);
+  --color-brand-soft: var(--brand-soft);
+  --color-success: var(--success);
+  --color-success-hover: var(--success-hover);
+  --color-success-soft: var(--success-soft);
+  --color-success-ink: var(--success-ink);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-ink: var(--warning-ink);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-ink: var(--danger-ink);
+}
+
+body {
+  background-color: var(--page);
+  color: var(--ink);
+}
+
+::selection {
+  background-color: var(--brand);
+  color: var(--on-brand);
+}
+
+/* Dropdown menus and confirmation dialogs */
+@keyframes menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes menu-in-up {
+  from {
+    opacity: 0;
+    transform: translateY(4px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.97);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+.menu-pop {
+  animation: menu-in 120ms ease-out;
+}
+
+.menu-pop-up {
+  animation: menu-in-up 120ms ease-out;
+}
+
+dialog[open] {
+  animation: dialog-in 160ms ease-out;
+}
+
+dialog::backdrop {
+  animation: fade-in 160ms ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-pop,
+  .menu-pop-up,
+  dialog[open],
+  dialog::backdrop {
+    animation: none;
+  }
 }

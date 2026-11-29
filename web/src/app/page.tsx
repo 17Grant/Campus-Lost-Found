@@ -6,6 +6,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
 import ItemCard from '@/components/ItemCard';
 import ItemFilters, { EMPTY_FILTERS, type Filters } from '@/components/ItemFilters';
+import { buttonClass, noticeClass } from '@/lib/ui';
 import type { ItemListResponse, ItemMeta, ItemSummary } from '@/types';
 
 export default function HomePage() {
@@ -68,20 +69,18 @@ export default function HomePage() {
   }, [user, load]);
 
   if (loading) {
-    return <main className="mx-auto max-w-2xl px-4 py-10 text-gray-600">Loading…</main>;
+    return <main className="mx-auto max-w-2xl px-4 py-10 text-ink-muted">Loading…</main>;
   }
 
   if (!user) {
     return (
       <main className="mx-auto max-w-md px-4 py-16 text-center">
-        <h1 className="mb-2 text-2xl font-bold">Campus Lost &amp; Found</h1>
-        <p className="mb-6 text-gray-600">
-          Report lost items, see what has been handed in, and claim yours safely.
+        <h1 className="mb-2 text-3xl font-bold tracking-tight">Lost something on campus?</h1>
+        <p className="mb-6 text-ink-muted">
+          Report lost items, see what has been handed in, and claim yours safely with your campus
+          email.
         </p>
-        <Link
-          href="/login"
-          className="inline-block rounded-lg bg-blue-600 px-5 py-2.5 font-medium text-white hover:bg-blue-700"
-        >
+        <Link href="/login" className={buttonClass('primary', { size: 'lg' })}>
           Sign in with your campus email
         </Link>
       </main>
@@ -91,16 +90,10 @@ export default function HomePage() {
   return (
     <main className="mx-auto max-w-2xl px-4 py-6">
       <div className="mb-4 grid grid-cols-2 gap-2">
-        <Link
-          href="/report?type=lost"
-          className="rounded-xl bg-red-600 px-4 py-3 text-center text-sm font-medium text-white hover:bg-red-700"
-        >
+        <Link href="/report?type=lost" className={buttonClass('primary', { size: 'lg' })}>
           I lost something
         </Link>
-        <Link
-          href="/report?type=found"
-          className="rounded-xl bg-green-600 px-4 py-3 text-center text-sm font-medium text-white hover:bg-green-700"
-        >
+        <Link href="/report?type=found" className={buttonClass('success', { size: 'lg' })}>
           I found something
         </Link>
       </div>
@@ -108,12 +101,12 @@ export default function HomePage() {
       <ItemFilters filters={filters} meta={meta} onChange={setFilters} />
 
       {error && (
-        <p role="alert" className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p role="alert" className={`mt-4 ${noticeClass('danger')}`}>
           {error}
         </p>
       )}
 
-      <p className="mb-2 mt-4 text-sm text-gray-500">
+      <p className="mb-2 mt-4 text-sm text-ink-faint">
         {fetching && items.length === 0 ? 'Loading…' : `${total} ${total === 1 ? 'item' : 'items'}`}
       </p>
 
@@ -124,14 +117,14 @@ export default function HomePage() {
       </div>
 
       {!fetching && items.length === 0 && !error && (
-        <p className="py-10 text-center text-gray-500">No items match your search.</p>
+        <p className="py-10 text-center text-ink-faint">No items match your search.</p>
       )}
 
       {page < totalPages && (
         <button
           onClick={() => load(page + 1, false)}
           disabled={fetching}
-          className="mt-4 w-full rounded-lg border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium hover:bg-gray-50 disabled:opacity-60"
+          className={`${buttonClass('secondary', { block: true })} mt-4`}
         >
           {fetching ? 'Loading…' : 'Load more'}
         </button>

@@ -6,6 +6,8 @@ import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
 import ImageUploader from '@/components/ImageUploader';
 import MatchResultsModal from '@/components/MatchResultsModal';
+import Select, { toOptions } from '@/components/Select';
+import { buttonClass, cardClass, inputClass, noticeClass, tabClass, tabsClass } from '@/lib/ui';
 import type { CreateItemResponse, ItemMeta, ItemType } from '@/types';
 
 function nowLocalInput(): string {
@@ -14,18 +16,17 @@ function nowLocalInput(): string {
   return d.toISOString().slice(0, 16);
 }
 
-const inputClass =
-  'w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-base outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-200';
-
 function Field({
   label,
   htmlFor,
   hint,
+  error,
   children,
 }: {
   label: string;
   htmlFor?: string;
   hint?: string;
+  error?: string;
   children: ReactNode;
 }) {
   return (
@@ -34,10 +35,18 @@ function Field({
         {label}
       </label>
       {children}
-      {hint && <p className="mt-1 text-xs text-gray-500">{hint}</p>}
+      {error ? (
+        <p role="alert" className="mt-1 text-xs text-danger-ink">
+          {error}
+        </p>
+      ) : (
+        hint && <p className="mt-1 text-xs text-ink-faint">{hint}</p>
+      )}
     </div>
   );
 }
+
+type FieldErrors = { category?: string; campusZone?: string; custodyLocation?: string };
 
 export default function ReportForm({ initialType }: { initialType: ItemType }) {
   const router = useRouter();
@@ -57,6 +66,7 @@ export default function ReportForm({ initialType }: { initialType: ItemType }) {
   const [uploading, setUploading] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [result, setResult] = useState<CreateItemResponse | null>(null);
 
   useEffect(() => {
@@ -75,6 +85,22 @@ export default function ReportForm({ initialType }: { initialType: ItemType }) {
     setError(null);
 
     const isFound = type === 'FOUND';
+
+    // The dropdowns are custom controls, so the browser's "required" check does not cover them
+    const errors: FieldErrors = {};
+    if (!category) errors.category = 'Choose a category.';
+    if (!campusZone) {
+      errors.campusZone = isFound ? 'Choose where you found it.' : 'Choose where you lost it.';
+    }
+    if (isFound && !custodyLocation) errors.custodyLocation = 'Choose a drop-off point.';
+    if (Object.keys(errors).length > 0) {
+      setFieldErrors(errors);
+      const firstId = errors.category ? 'category' : errors.campusZone ? 'zone' : 'custody';
+      document.getElementById(firstId)?.focus();
+      return;
+    }
+    setFieldErrors({});
+
     const prompt = secretPrompt.trim();
     const answer = secretAnswer.trim();
 
@@ -112,7 +138,7 @@ export default function ReportForm({ initialType }: { initialType: ItemType }) {
 
   if (loading || !user || !meta) {
     return (
-      <main className="mx-auto max-w-md px-4 py-10 text-gray-600">{error ?? 'Loading…'}</main>
+      <main className="mx-auto max-w-md px-4 py-10 text-ink-muted">{error ?? 'Loading…'}</main>
     );
   }
 
@@ -123,20 +149,17 @@ export default function ReportForm({ initialType }: { initialType: ItemType }) {
       <main className="mx-auto max-w-md px-4 py-8">
         <h1 className="mb-4 text-2xl font-bold">Report an item</h1>
 
-        <div
-          className="mb-6 grid grid-cols-2 gap-1 rounded-xl bg-gray-200 p-1"
-          role="group"
-          aria-label="Report type"
-        >
+        <div className={`mb-6 ${tabsClass}`} role="group" aria-label="Report type">
           {(['LOST', 'FOUND'] as const).map((t) => (
             <button
               key={t}
               type="button"
               aria-pressed={type === t}
-              onClick={() => setType(t)}
-              className={`rounded-lg py-2 text-sm font-medium ${
-                type === t ? 'bg-white shadow' : 'text-gray-600'
-              }`}
+              onClick={() => {
+                setType(t);
+                setFieldErrors({});
+              }}
+              className={tabClass(type === t)}
             >
               {t === 'LOST' ? 'I lost something' : 'I found something'}
             </button>
@@ -144,7 +167,7 @@ export default function ReportForm({ initialType }: { initialType: ItemType }) {
         </div>
 
         {error && (
-          <p role="alert" className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+          <p role="alert" className={`mb-4 ${noticeClass('danger')}`}>
             {error}
           </p>
         )}
@@ -163,21 +186,18 @@ export default function ReportForm({ initialType }: { initialType: ItemType }) {
             />
           </Field>
 
-          <Field label="Category" htmlFor="category">
-            <select
+          <Field label="Category" htmlFor="category" error={fieldErrors.category}>
+            <Select
               id="category"
-              required
               value={category}
-              onChange={(e) => setCategory(e.target.value)}
-              className={inputClass}
-            >
-              <option value="" disabled>
-                Select a category
-              </option>
-              {meta.categories.map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </select>
+              onChange={(v) => {
+                setCategory(v);
+                setFieldErrors((prev) => ({ ...prev, category: undefined }));
+              }}
+              options={toOptions(meta.categories)}
+              placeholder="Select a category"
+              invalid={Boolean(fieldErrors.category)}
+            />
           </Field>
 
           <Field
@@ -197,21 +217,22 @@ export default function ReportForm({ initialType }: { initialType: ItemType }) {
             />
           </Field>
 
-          <Field label={isFound ? 'Where did you find it?' : 'Where did you lose it?'} htmlFor="zone">
-            <select
+          <Field
+            label={isFound ? 'Where did you find it?' : 'Where did you lose it?'}
+            htmlFor="zone"
+            error={fieldErrors.campusZone}
+          >
+            <Select
               id="zone"
-              required
               value={campusZone}
-              onChange={(e) => setCampusZone(e.target.value)}
-              className={inputClass}
-            >
-              <option value="" disabled>
-                Select a location
-              </option>
-              {meta.campusZones.map((z) => (
-                <option key={z}>{z}</option>
-              ))}
-            </select>
+              onChange={(v) => {
+                setCampusZone(v);
+                setFieldErrors((prev) => ({ ...prev, campusZone: undefined }));
+              }}
+              options={toOptions(meta.campusZones)}
+              placeholder="Select a location"
+              invalid={Boolean(fieldErrors.campusZone)}
+            />
           </Field>
 
           <Field label={isFound ? 'When did you find it?' : 'When did you lose it?'} htmlFor="date">
@@ -240,27 +261,26 @@ export default function ReportForm({ initialType }: { initialType: ItemType }) {
                 label="Where did you hand it in?"
                 htmlFor="custody"
                 hint="Please hand found items to a desk rather than meeting the owner directly."
+                error={fieldErrors.custodyLocation}
               >
-                <select
+                <Select
                   id="custody"
-                  required
                   value={custodyLocation}
-                  onChange={(e) => setCustodyLocation(e.target.value)}
-                  className={inputClass}
-                >
-                  <option value="" disabled>
-                    Select a drop-off point
-                  </option>
-                  {meta.custodyLocations.map((c) => (
-                    <option key={c}>{c}</option>
-                  ))}
-                </select>
+                  onChange={(v) => {
+                    setCustodyLocation(v);
+                    setFieldErrors((prev) => ({ ...prev, custodyLocation: undefined }));
+                  }}
+                  options={toOptions(meta.custodyLocations)}
+                  placeholder="Select a drop-off point"
+                  invalid={Boolean(fieldErrors.custodyLocation)}
+                />
               </Field>
 
-              <div className="space-y-4 rounded-xl border border-gray-200 bg-white p-4">
-                <p className="text-sm text-gray-600">
-                  <strong>Verification question (recommended).</strong> Ask something only the
-                  owner would know. Keep the answer out of the description and photo.
+              <div className={`${cardClass} space-y-4 p-4`}>
+                <p className="text-sm text-ink-muted">
+                  <strong className="text-ink">Verification question (recommended).</strong> Ask
+                  something only the owner would know. Keep the answer out of the description and
+                  photo.
                 </p>
                 <Field label="Question" htmlFor="prompt">
                   <input
@@ -288,7 +308,7 @@ export default function ReportForm({ initialType }: { initialType: ItemType }) {
           <button
             type="submit"
             disabled={submitting || uploading}
-            className="w-full rounded-lg bg-blue-600 px-4 py-2.5 font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+            className={buttonClass('primary', { block: true })}
           >
             {submitting ? 'Submitting…' : uploading ? 'Uploading photo…' : 'Submit report'}
           </button>

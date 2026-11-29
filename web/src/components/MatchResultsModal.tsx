@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import ItemCard from '@/components/ItemCard';
+import { buttonClass, noticeClass } from '@/lib/ui';
 import type { Item, ItemMatch } from '@/types';
 
 interface Props {
@@ -29,16 +30,16 @@ export default function MatchResultsModal({ item, matches, onDone }: Props) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="match-title"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center sm:p-4"
     >
-      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-white p-5 sm:rounded-2xl">
+      <div className="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-t-2xl bg-surface p-5 text-ink sm:rounded-2xl">
         <h2 id="match-title" className="text-lg font-bold">
           Report submitted
         </h2>
-        <p className="mt-1 text-sm text-gray-600">{message}</p>
+        <p className="mt-1 text-sm text-ink-muted">{message}</p>
 
         {!isLost && item.custodyLocation && (
-          <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+          <p className={`mt-3 ${noticeClass('warning')}`}>
             If you haven&apos;t already, please hand the item in at{' '}
             <strong>{item.custodyLocation}</strong>.
           </p>
@@ -53,17 +54,10 @@ export default function MatchResultsModal({ item, matches, onDone }: Props) {
         )}
 
         <div className="mt-5 flex gap-2">
-          <Link
-            href={`/items/${item.id}`}
-            className="flex-1 rounded-lg border border-gray-300 px-4 py-2.5 text-center text-sm font-medium hover:bg-gray-50"
-          >
+          <Link href={`/items/${item.id}`} className={`${buttonClass('secondary')} flex-1`}>
             View my report
           </Link>
-          <button
-            type="button"
-            onClick={onDone}
-            className="flex-1 rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700"
-          >
+          <button type="button" onClick={onDone} className={`${buttonClass('primary')} flex-1`}>
             Done
           </button>
         </div>

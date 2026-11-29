@@ -1,6 +1,9 @@
 'use client';
 
+import { useMemo } from 'react';
+import Select, { type SelectOption } from '@/components/Select';
 import type { ItemMeta, ItemType } from '@/types';
+import { inputClass } from '@/lib/ui';
 
 export interface Filters {
   q: string;
@@ -11,18 +14,36 @@ export interface Filters {
 
 export const EMPTY_FILTERS: Filters = { q: '', type: '', category: '', campusZone: '' };
 
+const TYPE_OPTIONS: SelectOption[] = [
+  { value: '', label: 'All types' },
+  { value: 'LOST', label: 'Lost' },
+  { value: 'FOUND', label: 'Found' },
+];
+
 interface Props {
   filters: Filters;
   meta: ItemMeta | null;
   onChange: (filters: Filters) => void;
 }
 
-const selectClass =
-  'w-full rounded-lg border border-gray-300 bg-white px-2 py-2 text-sm outline-none focus:border-blue-600';
-
 export default function ItemFilters({ filters, meta, onChange }: Props) {
   const active = Boolean(filters.q || filters.type || filters.category || filters.campusZone);
   const set = (patch: Partial<Filters>) => onChange({ ...filters, ...patch });
+
+  const categoryOptions = useMemo<SelectOption[]>(
+    () => [
+      { value: '', label: 'All categories' },
+      ...(meta?.categories ?? []).map((c) => ({ value: c, label: c })),
+    ],
+    [meta],
+  );
+  const zoneOptions = useMemo<SelectOption[]>(
+    () => [
+      { value: '', label: 'All locations' },
+      ...(meta?.campusZones ?? []).map((z) => ({ value: z, label: z })),
+    ],
+    [meta],
+  );
 
   return (
     <div className="space-y-2">
@@ -32,47 +53,38 @@ export default function ItemFilters({ filters, meta, onChange }: Props) {
         onChange={(e) => set({ q: e.target.value })}
         placeholder="Search items, e.g. charger"
         aria-label="Search items"
-        className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-base outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-200"
+        className={inputClass}
       />
-      <div className="grid grid-cols-3 gap-2">
-        <select
-          aria-label="Type"
+      <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <Select
+          size="compact"
+          ariaLabel="Type"
           value={filters.type}
-          onChange={(e) => set({ type: e.target.value as Filters['type'] })}
-          className={selectClass}
-        >
-          <option value="">All types</option>
-          <option value="LOST">Lost</option>
-          <option value="FOUND">Found</option>
-        </select>
-        <select
-          aria-label="Category"
+          onChange={(v) => set({ type: v as Filters['type'] })}
+          options={TYPE_OPTIONS}
+        />
+        <Select
+          size="compact"
+          ariaLabel="Category"
           value={filters.category}
-          onChange={(e) => set({ category: e.target.value })}
-          className={selectClass}
-        >
-          <option value="">All categories</option>
-          {meta?.categories.map((c) => (
-            <option key={c}>{c}</option>
-          ))}
-        </select>
-        <select
-          aria-label="Location"
-          value={filters.campusZone}
-          onChange={(e) => set({ campusZone: e.target.value })}
-          className={selectClass}
-        >
-          <option value="">All locations</option>
-          {meta?.campusZones.map((z) => (
-            <option key={z}>{z}</option>
-          ))}
-        </select>
+          onChange={(v) => set({ category: v })}
+          options={categoryOptions}
+        />
+        <div className="col-span-2 sm:col-span-1">
+          <Select
+            size="compact"
+            ariaLabel="Location"
+            value={filters.campusZone}
+            onChange={(v) => set({ campusZone: v })}
+            options={zoneOptions}
+          />
+        </div>
       </div>
       {active && (
         <button
           type="button"
           onClick={() => onChange(EMPTY_FILTERS)}
-          className="text-sm text-blue-600 hover:underline"
+          className="text-sm text-accent hover:underline"
         >
           Clear filters
         </button>

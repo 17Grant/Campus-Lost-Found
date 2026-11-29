@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
 import { formatDateTime } from '@/lib/format';
 import { NOTIFICATIONS_CHANGED } from '@/components/NotificationBell';
+import { cardClass, noticeClass } from '@/lib/ui';
 import type { AppNotification } from '@/types';
 
 export default function NotificationsPage() {
@@ -50,34 +51,34 @@ export default function NotificationsPage() {
   return (
     <main className="mx-auto max-w-md px-4 py-8">
       <h1 className="mb-1 text-2xl font-bold">Notifications</h1>
-      <p className="mb-4 text-sm text-gray-600">
+      <p className="mb-4 text-sm text-ink-muted">
         Updates about your reports and claims.{' '}
-        <Link href="/claims" className="text-blue-600 hover:underline">
+        <Link href="/claims" className="text-accent hover:underline">
           View my claims
         </Link>
       </p>
 
-      {error && <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p>}
-      {!items && !error && <p className="text-gray-600">Loading…</p>}
+      {error && <p className={noticeClass('danger')}>{error}</p>}
+      {!items && !error && <p className="text-ink-muted">Loading…</p>}
 
       {items && items.length === 0 && (
-        <p className="py-8 text-center text-gray-500">You have no notifications yet.</p>
+        <p className="py-8 text-center text-ink-faint">You have no notifications yet.</p>
       )}
 
       <ul className="space-y-2">
         {items?.map((n) => {
-          const tone = n.readAt ? 'border-gray-200 bg-white' : 'border-blue-300 bg-blue-50';
+          const tone = n.readAt ? cardClass : 'rounded-xl border border-accent/40 bg-brand-soft';
           const body = (
             <div className="flex items-start gap-3">
               {!n.readAt && (
                 <span
                   aria-label="Unread"
-                  className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-blue-600"
+                  className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand"
                 />
               )}
               <div>
-                <p className="text-sm text-gray-900">{n.message}</p>
-                <p className="mt-1 text-xs text-gray-500">{formatDateTime(n.createdAt)}</p>
+                <p className="text-sm">{n.message}</p>
+                <p className="mt-1 text-xs text-ink-faint">{formatDateTime(n.createdAt)}</p>
               </div>
             </div>
           );
@@ -85,14 +86,11 @@ export default function NotificationsPage() {
           return (
             <li key={n.id}>
               {n.href ? (
-                <Link
-                  href={n.href}
-                  className={`block rounded-xl border p-4 hover:border-blue-500 ${tone}`}
-                >
+                <Link href={n.href} className={`block p-4 transition-colors hover:border-accent ${tone}`}>
                   {body}
                 </Link>
               ) : (
-                <div className={`rounded-xl border p-4 ${tone}`}>{body}</div>
+                <div className={`p-4 ${tone}`}>{body}</div>
               )}
             </li>
           );

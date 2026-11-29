@@ -43,7 +43,7 @@ export default function NotificationBell() {
     <Link
       href="/notifications"
       aria-label={count > 0 ? `Notifications, ${count} unread` : 'Notifications'}
-      className="relative text-gray-700 hover:text-blue-600"
+      className="relative rounded-md p-1.5 text-ink-muted transition-colors hover:text-ink"
     >
       <svg
         viewBox="0 0 24 24"
@@ -59,7 +59,7 @@ export default function NotificationBell() {
         <path d="M13.73 21a2 2 0 0 1-3.46 0" />
       </svg>
       {count > 0 && (
-        <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-600 px-1 text-[10px] font-bold leading-none text-white">
+        <span className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-brand px-1 text-[10px] font-bold leading-none text-on-brand">
           {count > 9 ? '9+' : count}
         </span>
       )}

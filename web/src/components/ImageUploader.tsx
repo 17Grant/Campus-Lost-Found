@@ -64,10 +64,10 @@ export default function ImageUploader({ value, onChange, onUploadingChange }: Pr
         className="hidden"
       />
       {shown ? (
-        <div className="relative overflow-hidden rounded-lg border border-gray-300">
+        <div className="relative overflow-hidden rounded-lg border border-line-strong">
           <img src={shown} alt="Selected item" className="max-h-64 w-full object-cover" />
           {uploading && (
-            <div className="absolute inset-0 flex items-center justify-center bg-black/40 text-sm font-medium text-white">
+            <div className="absolute inset-0 flex items-center justify-center bg-black/50 text-sm font-medium text-white">
               Uploading…
             </div>
           )}
@@ -75,7 +75,7 @@ export default function ImageUploader({ value, onChange, onUploadingChange }: Pr
             <button
               type="button"
               onClick={remove}
-              className="absolute right-2 top-2 rounded-full bg-white/90 px-3 py-1 text-xs font-medium shadow"
+              className="absolute right-2 top-2 rounded-full bg-surface/90 px-3 py-1 text-xs font-medium text-ink shadow"
             >
               Remove
             </button>
@@ -85,12 +85,12 @@ export default function ImageUploader({ value, onChange, onUploadingChange }: Pr
         <button
           type="button"
           onClick={() => inputRef.current?.click()}
-          className="w-full rounded-lg border-2 border-dashed border-gray-300 bg-white px-4 py-6 text-sm text-gray-600 hover:border-blue-400"
+          className="w-full rounded-lg border-2 border-dashed border-line-strong bg-surface px-4 py-6 text-sm text-ink-muted transition-colors hover:border-accent"
         >
           Add a photo (optional)
         </button>
       )}
-      {error && <p className="mt-1 text-sm text-red-600">{error}</p>}
+      {error && <p className="mt-1 text-sm text-danger-ink">{error}</p>}
     </div>
   );
 }

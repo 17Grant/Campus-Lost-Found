@@ -4,35 +4,29 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { useRouter } from 'next/navigation';
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
+import { useConfirm } from '@/components/ConfirmProvider';
 import { formatDateTime } from '@/lib/format';
+import {
+  badgeClass,
+  buttonClass,
+  cardClass,
+  compactFieldClass,
+  inputClass,
+  noticeClass,
+  tabClass,
+  tabsClass,
+} from '@/lib/ui';
 import type { AdminClaim, AdminIntakeItem } from '@/types';
 
 type Tab = 'claims' | 'intake';
 type Verification = { prompt: string; answer: string };
 
-const fieldClass =
-  'w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-200';
-
 function MatchBadge({ match }: { match: boolean | null }) {
-  if (match === true) {
-    return (
-      <span className="rounded-full bg-green-100 px-2 py-0.5 text-xs font-medium text-green-800">
-        Answer matches
-      </span>
-    );
-  }
+  if (match === true) return <span className={badgeClass('success')}>Answer matches</span>;
   if (match === false) {
-    return (
-      <span className="rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800">
-        Does not match. Check against the item.
-      </span>
-    );
+    return <span className={badgeClass('warning')}>Does not match. Check against the item.</span>;
   }
-  return (
-    <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs font-medium text-gray-700">
-      No verification question set
-    </span>
-  );
+  return <span className={badgeClass('neutral')}>No verification question set</span>;
 }
 
 function IntakeCard({
@@ -66,33 +60,33 @@ function IntakeCard({
   }
 
   return (
-    <article className="rounded-xl border border-gray-200 bg-white p-4">
+    <article className={`${cardClass} p-4`}>
       <div className="flex gap-3">
         {item.imageUrl && (
           <img src={item.imageUrl} alt="" className="h-16 w-16 shrink-0 rounded-lg object-cover" />
         )}
         <div className="min-w-0">
           <p className="font-medium">{item.title}</p>
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-ink-faint">
             {item.category} · found at {item.campusZone}
           </p>
-          <p className="text-xs text-gray-500">
+          <p className="text-xs text-ink-faint">
             Hand-in point: {item.custodyLocation ?? 'not specified'}
           </p>
         </div>
       </div>
-      <p className="mt-3 text-sm text-gray-700">{item.description}</p>
-      <p className="mt-2 text-xs text-gray-500">
+      <p className="mt-3 text-sm text-ink-muted">{item.description}</p>
+      <p className="mt-2 text-xs text-ink-faint">
         Reported by {item.reporter.fullName} ({item.reporter.email}) ·{' '}
         {formatDateTime(item.createdAt)}
       </p>
 
       {needsQuestion ? (
-        <div className="mt-4 space-y-2 rounded-lg bg-gray-50 p-3">
-          <p className="text-sm text-gray-700">
-            <strong>No verification question yet.</strong> Look at the item and add one only its
-            owner could answer. It is optional, but it lets the system pre-check claims. Keep the
-            answer out of the description and photo.
+        <div className="mt-4 space-y-2 rounded-lg bg-surface-alt p-3">
+          <p className="text-sm text-ink-muted">
+            <strong className="text-ink">No verification question yet.</strong> Look at the item
+            and add one only its owner could answer. It is optional, but it lets the system
+            pre-check claims. Keep the answer out of the description and photo.
           </p>
           <input
             value={prompt}
@@ -100,7 +94,7 @@ function IntakeCard({
             maxLength={200}
             placeholder="Question, e.g. What is written inside the cover?"
             aria-label="Verification question"
-            className={fieldClass}
+            className={compactFieldClass}
           />
           <input
             value={answer}
@@ -108,16 +102,16 @@ function IntakeCard({
             maxLength={100}
             placeholder="Answer"
             aria-label="Verification answer"
-            className={fieldClass}
+            className={compactFieldClass}
           />
           {formError && (
-            <p role="alert" className="text-sm text-red-600">
+            <p role="alert" className="text-sm text-danger-ink">
               {formError}
             </p>
           )}
         </div>
       ) : (
-        <p className="mt-3 text-xs text-gray-500">
+        <p className="mt-3 text-xs text-ink-faint">
           Verification question: <em>{item.secretPrompt}</em>
         </p>
       )}
@@ -125,7 +119,7 @@ function IntakeCard({
       <button
         onClick={submit}
         disabled={busy}
-        className="mt-4 w-full rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-60"
+        className={`${buttonClass('primary', { block: true })} mt-4`}
       >
         {busy ? 'Saving…' : 'Mark as received'}
       </button>
@@ -136,6 +130,7 @@ function IntakeCard({
 export default function AdminDeskPage() {
   const router = useRouter();
   const { user, loading } = useAuth();
+  const confirm = useConfirm();
   const isAdmin = user?.role === 'SECURITY_ADMIN';
 
   const [tab, setTab] = useState<Tab>('claims');
@@ -194,11 +189,21 @@ export default function AdminDeskPage() {
   }
 
   async function decide(claim: AdminClaim, decision: 'APPROVED' | 'REJECTED') {
-    const message =
+    const ok =
       decision === 'APPROVED'
-        ? `Approve and hand over "${claim.item.title}" to ${claim.claimant.fullName}?\n\nConfirm you have checked their Student ID.`
-        : `Reject the claim by ${claim.claimant.fullName}?`;
-    if (!window.confirm(message)) return;
+        ? await confirm({
+            title: `Hand over "${claim.item.title}"?`,
+            message: `This item will be released to ${claim.claimant.fullName}. Confirm you have checked their Student ID before approving.`,
+            confirmLabel: 'Approve handover',
+            tone: 'success',
+          })
+        : await confirm({
+            title: 'Reject this claim?',
+            message: `${claim.claimant.fullName}'s claim for "${claim.item.title}" will be rejected and they will be notified.`,
+            confirmLabel: 'Reject claim',
+            tone: 'danger',
+          });
+    if (!ok) return;
 
     setBusyId(claim.id);
     setError(null);
@@ -215,7 +220,12 @@ export default function AdminDeskPage() {
   }
 
   async function receive(item: AdminIntakeItem, verification: Verification | null) {
-    if (!window.confirm(`Confirm "${item.title}" is physically at the desk?`)) return;
+    const ok = await confirm({
+      title: 'Item received at the desk?',
+      message: `Confirm "${item.title}" is physically here. This opens it for claims and notifies the finder.`,
+      confirmLabel: 'Mark as received',
+    });
+    if (!ok) return;
 
     setBusyId(item.id);
     setError(null);
@@ -239,26 +249,19 @@ export default function AdminDeskPage() {
   }
 
   if (loading || !isAdmin) {
-    return <main className="mx-auto max-w-2xl px-4 py-10 text-gray-600">Loading…</main>;
+    return <main className="mx-auto max-w-2xl px-4 py-10 text-ink-muted">Loading…</main>;
   }
-
-  const tabClass = (t: Tab) =>
-    `rounded-lg py-2 text-sm font-medium ${tab === t ? 'bg-white shadow' : 'text-gray-600'}`;
 
   return (
     <main className="mx-auto max-w-2xl px-4 py-6">
       <h1 className="mb-4 text-2xl font-bold">Security desk</h1>
 
-      <div
-        className="mb-4 grid grid-cols-2 gap-1 rounded-xl bg-gray-200 p-1"
-        role="group"
-        aria-label="Desk sections"
-      >
+      <div className={`mb-4 ${tabsClass}`} role="group" aria-label="Desk sections">
         <button
           type="button"
           aria-pressed={tab === 'claims'}
           onClick={() => setTab('claims')}
-          className={tabClass('claims')}
+          className={tabClass(tab === 'claims')}
         >
           Pending claims{claims ? ` (${claims.length})` : ''}
         </button>
@@ -266,20 +269,18 @@ export default function AdminDeskPage() {
           type="button"
           aria-pressed={tab === 'intake'}
           onClick={() => setTab('intake')}
-          className={tabClass('intake')}
+          className={tabClass(tab === 'intake')}
         >
           Awaiting intake{intake ? ` (${intake.length})` : ''}
         </button>
       </div>
 
       {error && (
-        <p role="alert" className="mb-4 rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+        <p role="alert" className={`mb-4 ${noticeClass('danger')}`}>
           {error}
         </p>
       )}
-      {notice && (
-        <p className="mb-4 rounded-lg bg-green-50 px-3 py-2 text-sm text-green-700">{notice}</p>
-      )}
+      {notice && <p className={`mb-4 ${noticeClass('success')}`}>{notice}</p>}
 
       {tab === 'claims' && (
         <section>
@@ -290,28 +291,21 @@ export default function AdminDeskPage() {
               maxLength={6}
               placeholder="Pickup code"
               aria-label="Pickup code"
-              className="min-w-0 flex-1 rounded-lg border border-gray-300 bg-white px-3 py-2.5 font-mono text-base uppercase tracking-widest outline-none focus:border-blue-600"
+              className={`${inputClass} min-w-0 flex-1 font-mono uppercase tracking-widest`}
             />
-            <button
-              type="submit"
-              className="rounded-lg bg-blue-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-blue-700"
-            >
+            <button type="submit" className={buttonClass('primary')}>
               Find
             </button>
             {activeCode && (
-              <button
-                type="button"
-                onClick={clearSearch}
-                className="rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-sm hover:bg-gray-50"
-              >
+              <button type="button" onClick={clearSearch} className={buttonClass('secondary')}>
                 Clear
               </button>
             )}
           </form>
 
-          {!claims && !error && <p className="text-gray-600">Loading…</p>}
+          {!claims && !error && <p className="text-ink-muted">Loading…</p>}
           {claims && claims.length === 0 && (
-            <p className="py-8 text-center text-gray-500">
+            <p className="py-8 text-center text-ink-faint">
               {activeCode ? `No pending claim with code ${activeCode}.` : 'No pending claims.'}
             </p>
           )}
@@ -320,7 +314,7 @@ export default function AdminDeskPage() {
             {claims?.map((c) => {
               const own = c.claimant.email === user?.email;
               return (
-                <article key={c.id} className="rounded-xl border border-gray-200 bg-white p-4">
+                <article key={c.id} className={`${cardClass} p-4`}>
                   <div className="mb-3 flex items-start justify-between gap-3">
                     <div className="flex min-w-0 gap-3">
                       {c.item.imageUrl && (
@@ -332,7 +326,7 @@ export default function AdminDeskPage() {
                       )}
                       <div className="min-w-0">
                         <p className="truncate font-medium">{c.item.title}</p>
-                        <p className="text-xs text-gray-500">
+                        <p className="text-xs text-ink-faint">
                           {c.item.category} · held at {c.item.custodyLocation ?? 'desk'}
                         </p>
                       </div>
@@ -343,12 +337,12 @@ export default function AdminDeskPage() {
                   </div>
 
                   <div className="grid gap-3 text-sm sm:grid-cols-2">
-                    <div className="rounded-lg bg-gray-50 p-3">
-                      <p className="text-xs font-medium text-gray-500">Verification question</p>
+                    <div className="rounded-lg bg-surface-alt p-3">
+                      <p className="text-xs font-medium text-ink-faint">Verification question</p>
                       <p>{c.item.secretPrompt ?? 'None set'}</p>
                     </div>
-                    <div className="rounded-lg bg-gray-50 p-3">
-                      <p className="text-xs font-medium text-gray-500">Claimant&apos;s answer</p>
+                    <div className="rounded-lg bg-surface-alt p-3">
+                      <p className="text-xs font-medium text-ink-faint">Claimant&apos;s answer</p>
                       <p className="whitespace-pre-wrap">{c.proofAnswer}</p>
                     </div>
                   </div>
@@ -361,10 +355,10 @@ export default function AdminDeskPage() {
                     <strong>{c.claimant.fullName}</strong> · {c.claimant.email}
                     {c.claimant.studentId ? ` · ID ${c.claimant.studentId}` : ''}
                   </p>
-                  <p className="text-xs text-gray-500">Submitted {formatDateTime(c.createdAt)}</p>
+                  <p className="text-xs text-ink-faint">Submitted {formatDateTime(c.createdAt)}</p>
 
                   {own ? (
-                    <p className="mt-3 rounded-lg bg-amber-50 px-3 py-2 text-sm text-amber-800">
+                    <p className={`mt-3 ${noticeClass('warning')}`}>
                       This is your own claim. Another admin must review it.
                     </p>
                   ) : (
@@ -372,14 +366,14 @@ export default function AdminDeskPage() {
                       <button
                         onClick={() => decide(c, 'REJECTED')}
                         disabled={busyId === c.id}
-                        className="rounded-lg border border-red-300 px-4 py-2.5 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-60"
+                        className={buttonClass('danger')}
                       >
                         Reject
                       </button>
                       <button
                         onClick={() => decide(c, 'APPROVED')}
                         disabled={busyId === c.id}
-                        className="rounded-lg bg-green-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-green-700 disabled:opacity-60"
+                        className={buttonClass('success')}
                       >
                         Approve handover
                       </button>
@@ -394,14 +388,14 @@ export default function AdminDeskPage() {
 
       {tab === 'intake' && (
         <section>
-          <p className="mb-4 text-sm text-gray-600">
+          <p className="mb-4 text-sm text-ink-muted">
             Found items reported online. Mark an item as received once it is physically at the
             desk, which opens it for claims.
           </p>
 
-          {!intake && !error && <p className="text-gray-600">Loading…</p>}
+          {!intake && !error && <p className="text-ink-muted">Loading…</p>}
           {intake && intake.length === 0 && (
-            <p className="py-8 text-center text-gray-500">Nothing waiting for intake.</p>
+            <p className="py-8 text-center text-ink-faint">Nothing waiting for intake.</p>
           )}
 
           <div className="space-y-4">

@@ -5,22 +5,20 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { api, ApiError } from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
+import { useConfirm } from '@/components/ConfirmProvider';
 import { CLAIM_LABELS, STATUS_LABELS, formatDate } from '@/lib/format';
+import { badgeClass, buttonClass, cardClass, inputClass, noticeClass, type NoticeTone } from '@/lib/ui';
 import type { ClaimSummary, ItemDetail, MyClaim } from '@/types';
 
-function Notice({ tone, children }: { tone: 'info' | 'success' | 'warn'; children: ReactNode }) {
-  const tones = {
-    info: 'bg-blue-50 text-blue-900',
-    success: 'bg-green-50 text-green-900',
-    warn: 'bg-amber-50 text-amber-900',
-  };
-  return <div className={`mt-4 rounded-xl px-4 py-3 text-sm ${tones[tone]}`}>{children}</div>;
+function Notice({ tone, children }: { tone: NoticeTone; children: ReactNode }) {
+  return <div className={`mt-4 ${noticeClass(tone)}`}>{children}</div>;
 }
 
 export default function ItemPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { user, loading } = useAuth();
+  const confirm = useConfirm();
 
   const [item, setItem] = useState<ItemDetail | null>(null);
   const [claim, setClaim] = useState<ClaimSummary | null>(null);
@@ -52,7 +50,14 @@ export default function ItemPage() {
   async function submitClaim(e: FormEvent) {
     e.preventDefault();
     if (!item) return;
-    if (!window.confirm('You only get one attempt for this item. Submit this answer?')) return;
+
+    const ok = await confirm({
+      title: 'Submit your answer?',
+      message: 'You only get one attempt for this item, so check your answer before continuing.',
+      confirmLabel: 'Submit claim',
+      cancelLabel: 'Review answer',
+    });
+    if (!ok) return;
 
     setSubmitting(true);
     setClaimError(null);
@@ -74,8 +79,8 @@ export default function ItemPage() {
   if (error) {
     return (
       <main className="mx-auto max-w-md px-4 py-10">
-        <p className="mb-4 text-gray-700">{error}</p>
-        <Link href="/" className="text-blue-600 hover:underline">
+        <p className="mb-4 text-ink-muted">{error}</p>
+        <Link href="/" className="text-accent hover:underline">
           Back to browse
         </Link>
       </main>
@@ -83,7 +88,7 @@ export default function ItemPage() {
   }
 
   if (!item) {
-    return <main className="mx-auto max-w-md px-4 py-10 text-gray-600">Loading…</main>;
+    return <main className="mx-auto max-w-md px-4 py-10 text-ink-muted">Loading…</main>;
   }
 
   const isLost = item.type === 'LOST';
@@ -108,7 +113,7 @@ export default function ItemPage() {
       panel = <Notice tone="success">Your claim was approved. This item has been returned to you.</Notice>;
     } else {
       panel = (
-        <Notice tone="warn">
+        <Notice tone="warning">
           Your claim was {CLAIM_LABELS[claim.status].toLowerCase()}. If you believe this is a
           mistake, visit {holdingPlace}.
         </Notice>
@@ -128,7 +133,7 @@ export default function ItemPage() {
     panel = (
       <Notice tone="info">
         Found this item?{' '}
-        <Link href="/report?type=found" className="font-medium underline">
+        <Link href="/report?type=found" className="font-medium text-accent underline">
           Report it as found
         </Link>{' '}
         and hand it in at a drop-off point.
@@ -136,7 +141,7 @@ export default function ItemPage() {
     );
   } else if (item.status === 'OPEN') {
     panel = (
-      <Notice tone="warn">
+      <Notice tone="warning">
         This item has not been received at the security desk yet. Claims open once it has.
       </Notice>
     );
@@ -144,7 +149,7 @@ export default function ItemPage() {
     panel = <Notice tone="info">This item is no longer available.</Notice>;
   } else {
     panel = (
-      <form onSubmit={submitClaim} className="mt-4 space-y-3 rounded-xl border border-gray-200 bg-white p-4">
+      <form onSubmit={submitClaim} className={`${cardClass} mt-4 space-y-3 p-4`}>
         <h2 className="font-semibold">Is this yours?</h2>
         <label htmlFor="proof" className="block text-sm font-medium">
           {item.secretPrompt ??
@@ -158,22 +163,18 @@ export default function ItemPage() {
           rows={3}
           value={answer}
           onChange={(e) => setAnswer(e.target.value)}
-          className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-base outline-none focus:border-blue-600 focus:ring-2 focus:ring-blue-200"
+          className={inputClass}
         />
-        <p className="text-xs text-gray-500">
-          You get one attempt per item. You will receive a pickup code to show at {holdingPlace}
+        <p className="text-xs text-ink-faint">
+          You get one attempt per item. You will receive a pickup code to show at {holdingPlace}{' '}
           along with your Student ID.
         </p>
         {claimError && (
-          <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">
+          <p role="alert" className={noticeClass('danger')}>
             {claimError}
           </p>
         )}
-        <button
-          type="submit"
-          disabled={submitting}
-          className="w-full rounded-lg bg-blue-600 px-4 py-2.5 font-medium text-white hover:bg-blue-700 disabled:opacity-60"
-        >
+        <button type="submit" disabled={submitting} className={buttonClass('primary', { block: true })}>
           {submitting ? 'Submitting…' : 'Submit claim'}
         </button>
       </form>
@@ -182,7 +183,7 @@ export default function ItemPage() {
 
   return (
     <main className="mx-auto max-w-md px-4 py-8">
-      <Link href="/" className="mb-4 inline-block text-sm text-blue-600 hover:underline">
+      <Link href="/" className="mb-4 inline-block text-sm text-accent hover:underline">
         ← Back to browse
       </Link>
 
@@ -195,36 +196,30 @@ export default function ItemPage() {
       )}
 
       <div className="mb-2 flex items-center gap-2">
-        <span
-          className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-            isLost ? 'bg-red-100 text-red-700' : 'bg-green-100 text-green-700'
-          }`}
-        >
-          {isLost ? 'Lost' : 'Found'}
-        </span>
-        <span className="text-sm text-gray-500">{STATUS_LABELS[item.status]}</span>
-        {item.isMine && <span className="text-sm text-gray-500">· Your report</span>}
+        <span className={badgeClass(isLost ? 'lost' : 'found')}>{isLost ? 'Lost' : 'Found'}</span>
+        <span className="text-sm text-ink-faint">{STATUS_LABELS[item.status]}</span>
+        {item.isMine && <span className="text-sm text-ink-faint">· Your report</span>}
       </div>
 
       <h1 className="mb-3 text-2xl font-bold">{item.title}</h1>
-      <p className="mb-4 whitespace-pre-wrap text-gray-800">{item.description}</p>
+      <p className="mb-4 whitespace-pre-wrap text-ink">{item.description}</p>
 
-      <dl className="space-y-2 rounded-xl border border-gray-200 bg-white p-4 text-sm">
+      <dl className={`${cardClass} space-y-2 p-4 text-sm`}>
         <div className="flex justify-between gap-4">
-          <dt className="text-gray-500">Category</dt>
+          <dt className="text-ink-faint">Category</dt>
           <dd>{item.category}</dd>
         </div>
         <div className="flex justify-between gap-4">
-          <dt className="text-gray-500">{isLost ? 'Lost at' : 'Found at'}</dt>
+          <dt className="text-ink-faint">{isLost ? 'Lost at' : 'Found at'}</dt>
           <dd>{item.campusZone}</dd>
         </div>
         <div className="flex justify-between gap-4">
-          <dt className="text-gray-500">Date</dt>
+          <dt className="text-ink-faint">Date</dt>
           <dd>{formatDate(item.eventDate)}</dd>
         </div>
         {item.custodyLocation && (
           <div className="flex justify-between gap-4">
-            <dt className="text-gray-500">Held at</dt>
+            <dt className="text-ink-faint">Held at</dt>
             <dd>{item.custodyLocation}</dd>
           </div>
         )}
